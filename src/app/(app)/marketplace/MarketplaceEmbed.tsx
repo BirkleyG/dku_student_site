@@ -3,7 +3,7 @@
 import { ExternalLink } from "lucide-react";
 import { useT } from "@/lib/i18n/client";
 
-const MARKET_URL = process.env.NEXT_PUBLIC_MARKET_URL ?? "https://dku-market.kimi.site/";
+const MARKET_URL = process.env.NEXT_PUBLIC_MARKET_URL ?? "https://circulink.cn/";
 
 export function MarketplaceEmbed() {
   const t = useT("marketplace");
