@@ -3,7 +3,7 @@ import { getSessionUser } from "@/lib/session-user";
 import { isValidLatLng } from "@/lib/geo";
 import { placesNear } from "@/lib/places-server";
 
-/** "I'm here": places around a phone's GPS position (WGS-84, as browsers report it). */
+/** Places around a point: a phone's GPS position (WGS-84, as browsers report it), or a dropped pin with ?datum=gcj. */
 export async function GET(request: Request) {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "Log in to add a place" }, { status: 401 });
@@ -11,5 +11,5 @@ export async function GET(request: Request) {
   const lat = Number(q.get("lat"));
   const lng = Number(q.get("lng"));
   if (!isValidLatLng(lat, lng)) return NextResponse.json({ error: "Bad location" }, { status: 400 });
-  return NextResponse.json(await placesNear({ lat, lng }));
+  return NextResponse.json(await placesNear({ lat, lng }, q.get("datum") === "gcj" ? "gcj" : "wgs"));
 }

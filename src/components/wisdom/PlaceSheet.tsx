@@ -110,11 +110,11 @@ export function PlaceSheet({
     <div>
       <div className="flex items-start gap-3">
         <span
-          className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-lg"
-          style={{ background: `${category?.color ?? "#52525b"}1f` }}
+          className="mt-1.5 grid h-7 w-7 shrink-0 place-items-center rounded-full"
+          style={{ background: `${category?.color ?? "#475569"}26` }}
           aria-hidden
         >
-          {category?.emoji ?? "📍"}
+          <span className="h-3.5 w-3.5 rounded-full" style={{ background: category?.color ?? "#475569" }} />
         </span>
         <div className="min-w-0">
           <h2 className="font-display text-2xl leading-tight">{place.name}</h2>

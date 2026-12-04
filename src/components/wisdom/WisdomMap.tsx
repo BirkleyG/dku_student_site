@@ -3,12 +3,11 @@
 import "leaflet/dist/leaflet.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import type { LayerGroup, Map as LeafletMap, Marker } from "leaflet";
-import { Plus, Search, X } from "lucide-react";
+import { ArrowLeft, Eye, Loader2, Plus, Search, X } from "lucide-react";
 import { useT } from "@/lib/i18n/client";
 import { DKU_CENTER, DKU_DEFAULT_ZOOM } from "@/lib/geo";
-import { scorePlace, type CategoryView, type PlaceDraft, type PlaceView } from "@/lib/places";
+import { scorePlace, withMapColors, type CategoryView, type PlaceDraft, type PlaceView } from "@/lib/places";
 import { AddPlacePanel } from "./AddPlacePanel";
 import { PlaceSheet } from "./PlaceSheet";
 import type { Existing } from "./PlaceFinder";
@@ -20,18 +19,16 @@ function esc(s: string) {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 }
 
-function pinHtml(color: string, emoji: string | null, size: number) {
-  const inner = emoji
-    ? `<span style="transform:rotate(45deg);font-size:${Math.round(size * 0.5)}px;line-height:1">${esc(emoji)}</span>`
-    : `<span style="width:${Math.round(size * 0.3)}px;height:${Math.round(size * 0.3)}px;border-radius:50%;background:#fff"></span>`;
+function pinHtml(color: string, size: number) {
+  const inner = `<span style="width:${Math.round(size * 0.32)}px;height:${Math.round(size * 0.32)}px;border-radius:50%;background:#fff"></span>`;
   return `<span style="display:flex;align-items:center;justify-content:center;width:${size}px;height:${size}px;background:${color};border:2px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 1px 4px rgba(0,0,0,.4)">${inner}</span>`;
 }
 
 type Mode = { kind: "browse" } | { kind: "place"; id: string } | { kind: "add"; text?: string; query?: string; auto?: boolean };
 
 export function WisdomMap({
-  places,
-  categories,
+  places: initialPlaces,
+  categories: initialCategories,
   viewerId,
   canModerate,
   initialPlaceId,
@@ -46,7 +43,6 @@ export function WisdomMap({
   initialAdd: { text?: string } | null;
 }) {
   const t = useT("wisdom");
-  const router = useRouter();
   const el = useRef<HTMLDivElement>(null);
   const mapRef = useRef<LeafletMap | null>(null);
   const layerRef = useRef<LayerGroup | null>(null);
@@ -57,7 +53,12 @@ export function WisdomMap({
   const [ready, setReady] = useState(false);
   const [query, setQuery] = useState("");
   const [searchFocused, setSearchFocused] = useState(false);
-  const [activeCategory, setActiveCategory] = useState<string | null>(null);
+  // Categories switched off in the key.
+  const [hidden, setHidden] = useState<Set<string>>(new Set());
+  // Starts as the server's copy; reloaded from /api/places after anything changes.
+  const [data, setData] = useState({ places: initialPlaces, categories: initialCategories });
+  const places = data.places;
+  const categories = useMemo(() => withMapColors(data.categories), [data.categories]);
   const [mode, setMode] = useState<Mode>(() =>
     initialAdd && viewerId
       ? { kind: "add", text: initialAdd.text, auto: Boolean(initialAdd.text) }
@@ -105,8 +106,8 @@ export function WisdomMap({
 
   const visible = useMemo(() => {
     const base = matches ?? livePlaces;
-    return activeCategory ? base.filter((p) => p.categoryId === activeCategory) : base;
-  }, [matches, livePlaces, activeCategory]);
+    return hidden.size ? base.filter((p) => !hidden.has(p.categoryId)) : base;
+  }, [matches, livePlaces, hidden]);
 
   const selected = mode.kind === "place" ? livePlaces.find((p) => p.id === mode.id) : undefined;
   const usedCategories = categories.filter((c) => categoryUse[c.id]);
@@ -147,7 +148,7 @@ export function WisdomMap({
         if (!dropModeRef.current) return;
         setDropMode(false);
         setExisting(null);
-        setDraft((d) => ({ name: d?.name ?? "", address: d?.address ?? "", ...d, lat: e.latlng.lat, lng: e.latlng.lng }));
+        setDraft((d) => ({ name: d?.name ?? "", address: d?.address ?? "", ...d, amapId: null, fromPin: true, lat: e.latlng.lat, lng: e.latlng.lng }));
       });
       mapRef.current = map;
       setReady(true);
@@ -175,7 +176,7 @@ export function WisdomMap({
       const c = categoryById.get(p.categoryId);
       const on = p.id === selectedId;
       const size = on ? 38 : 28;
-      const icon = L.divIcon({ className: "", html: pinHtml(c?.color ?? "#52525b", c?.emoji ?? null, size), iconSize: [size, size], iconAnchor: [size / 2, size] });
+      const icon = L.divIcon({ className: "", html: pinHtml(c?.color ?? "#475569", size), iconSize: [size, size], iconAnchor: [size / 2, size] });
       L.marker([p.lat, p.lng], { icon, title: p.name, zIndexOffset: on ? 1000 : 0, riseOnHover: true })
         .bindTooltip(esc(p.name), { direction: "top", offset: [0, -size], className: "dku-map-label" })
         .on("click", () => select(p.id))
@@ -188,8 +189,8 @@ export function WisdomMap({
   useEffect(() => {
     const L = LRef.current;
     const map = mapRef.current;
-    const key = `${q}|${activeCategory ?? ""}`;
-    if (!ready || !L || !map || key === lastFit.current || (!q && !activeCategory)) return;
+    const key = `${q}|${[...hidden].sort().join(",")}`;
+    if (!ready || !L || !map || key === lastFit.current || (!q && !hidden.size)) return;
     const id = setTimeout(() => {
       lastFit.current = key;
       if (!visible.length) return;
@@ -197,7 +198,7 @@ export function WisdomMap({
       else map.flyToBounds(L.latLngBounds(visible.map((p) => [p.lat, p.lng])), { padding: [60, 60], maxZoom: 16 });
     }, 350);
     return () => clearTimeout(id);
-  }, [ready, q, activeCategory, visible]);
+  }, [ready, q, hidden, visible]);
 
   // Fly to the selected place.
   const selectedLatLng = selected ? `${selected.lat},${selected.lng}` : null;
@@ -220,7 +221,7 @@ export function WisdomMap({
     draftMarkerRef.current?.remove();
     draftMarkerRef.current = null;
     if (mode.kind !== "add" || !draft) return;
-    const icon = L.divIcon({ className: "", html: pinHtml("#15221b", null, 34), iconSize: [34, 34], iconAnchor: [17, 34] });
+    const icon = L.divIcon({ className: "", html: pinHtml("#15221b", 34), iconSize: [34, 34], iconAnchor: [17, 34] });
     const m = L.marker([draft.lat, draft.lng], { icon, draggable: !existing, zIndexOffset: 2000 }).addTo(map);
     m.on("dragend", () => {
       const ll = m.getLatLng();
@@ -253,10 +254,40 @@ export function WisdomMap({
     setThumbs((s) => ({ ...s, [noteId]: data ?? { thumbs: note.thumbs, thumbedByMe: note.thumbedByMe } }));
   };
 
-  const refresh = () => {
-    setThumbs({});
-    router.refresh();
-  };
+  // Reload the map data straight from the API. (Waiting on a server re-render could leave a just-added place
+  // missing, which showed as an empty panel.)
+  const [reloading, setReloading] = useState(false);
+  const refresh = useCallback(async () => {
+    setReloading(true);
+    const res = await fetch("/api/places", { cache: "no-store" }).catch(() => null);
+    const next = res?.ok ? await res.json().catch(() => null) : null;
+    if (next?.places && next?.categories) {
+      setData({ places: next.places, categories: next.categories });
+      setThumbs({});
+    }
+    setReloading(false);
+  }, []);
+
+  // A place that isn't in the data (removed, or not loaded yet): reload once, then give up and go back to the map.
+  const missingId = mode.kind === "place" && !selected ? mode.id : null;
+  const triedReload = useRef<string | null>(null);
+  useEffect(() => {
+    if (!missingId || reloading) return;
+    if (triedReload.current === missingId) {
+      setMode({ kind: "browse" });
+      return;
+    }
+    triedReload.current = missingId;
+    void refresh();
+  }, [missingId, reloading, refresh]);
+
+  const toggleCategory = (id: string) =>
+    setHidden((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
 
   const panelOpen = mode.kind !== "browse";
   const showResults = searchFocused && q.length > 0 && matches !== null;
@@ -306,7 +337,7 @@ export function WisdomMap({
                   return (
                     <li key={p.id}>
                       <button onMouseDown={(e) => e.preventDefault()} onClick={() => select(p.id)} className="focus-ring flex w-full items-start gap-3 px-4 py-2.5 text-left hover:bg-paper">
-                        <span className="mt-0.5 text-base leading-none" aria-hidden>{c?.emoji ?? "📍"}</span>
+                        <span className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: c?.color }} aria-hidden />
                         <span className="min-w-0">
                           <span className="block truncate text-sm font-medium">
                             {p.name}
@@ -333,18 +364,37 @@ export function WisdomMap({
             ) : null}
           </div>
         ) : (
-          <div className="pointer-events-auto -mx-3 mt-2 flex gap-1.5 overflow-x-auto px-3 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
-            {usedCategories.length > 1 ? (
-              <>
-                <Chip on={!activeCategory} onClick={() => setActiveCategory(null)}>
-                  {t("all")}
-                </Chip>
-                {usedCategories.map((c) => (
-                  <Chip key={c.id} on={activeCategory === c.id} onClick={() => setActiveCategory(activeCategory === c.id ? null : c.id)}>
-                    <span aria-hidden>{c.emoji ?? "📍"}</span> {c.name}
-                  </Chip>
-                ))}
-              </>
+          // The key: one chip per category, in its pin color. Tap to switch that category's pins on or off.
+          <div className="pointer-events-auto -mx-3 mt-2 flex gap-1.5 overflow-x-auto px-3 pb-1 [scrollbar-width:none] sm:mx-0 sm:w-[min(100vw-2rem,760px)] sm:px-0">
+            {usedCategories.map((c) => {
+              const on = !hidden.has(c.id);
+              return (
+                <button
+                  key={c.id}
+                  onClick={() => toggleCategory(c.id)}
+                  aria-pressed={on}
+                  title={on ? t("hideCategory", { name: c.name }) : t("showCategory", { name: c.name })}
+                  className={`focus-ring inline-flex shrink-0 items-center gap-1.5 rounded-full border bg-canvas px-3 py-1.5 text-sm shadow-[0_1px_4px_rgba(0,0,0,.12)] ${
+                    on ? "border-ink/10 text-ink" : "border-ink/10 text-ink/40"
+                  }`}
+                >
+                  <span
+                    className="h-3 w-3 shrink-0 rounded-full border-2"
+                    style={{ borderColor: c.color, background: on ? c.color : "transparent" }}
+                    aria-hidden
+                  />
+                  <span className={on ? "" : "line-through"}>{c.name}</span>
+                  <span className="tabular-nums text-xs text-ink/40">{categoryUse[c.id]}</span>
+                </button>
+              );
+            })}
+            {hidden.size ? (
+              <button
+                onClick={() => setHidden(new Set())}
+                className="focus-ring inline-flex shrink-0 items-center gap-1.5 rounded-full border border-ink bg-ink px-3 py-1.5 text-sm text-white shadow-[0_1px_4px_rgba(0,0,0,.12)]"
+              >
+                <Eye className="h-3.5 w-3.5" /> {t("showAll")}
+              </button>
             ) : null}
           </div>
         )}
@@ -386,9 +436,13 @@ export function WisdomMap({
           aria-label={mode.kind === "add" ? t("findTitle") : selected?.name}
         >
           <div className="mb-3 flex items-center justify-between">
-            <span className="text-xs font-medium uppercase tracking-wide text-ink/45">
-              {mode.kind === "add" ? (draft ? t("detailsTitle") : t("findTitle")) : ""}
-            </span>
+            {mode.kind === "add" ? (
+              <span className="text-xs font-medium uppercase tracking-wide text-ink/45">{draft ? t("detailsTitle") : t("findTitle")}</span>
+            ) : (
+              <button onClick={closePanel} className="focus-ring -ml-1 inline-flex items-center gap-1.5 rounded-sm px-1 py-0.5 text-sm font-medium text-ink/70 hover:text-ink">
+                <ArrowLeft className="h-4 w-4" /> {t("backToMap")}
+              </button>
+            )}
             <button onClick={closePanel} className="focus-ring -m-1 p-1 text-ink/50 hover:text-ink" aria-label={t("close")}>
               <X className="h-5 w-5" />
             </button>
@@ -417,9 +471,9 @@ export function WisdomMap({
                 setDraft(null);
                 setExisting(null);
                 setQuery("");
-                setActiveCategory(null);
+                setHidden(new Set());
                 setMode({ kind: "place", id });
-                refresh();
+                void refresh();
               }}
             />
           ) : selected ? (
@@ -438,24 +492,14 @@ export function WisdomMap({
                 refresh();
               }}
             />
-          ) : null}
+          ) : (
+            <div className="grid place-items-center py-10 text-ink/40">
+              <Loader2 className="h-5 w-5 animate-spin" />
+            </div>
+          )}
         </aside>
       ) : null}
     </div>
-  );
-}
-
-function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button
-      onClick={onClick}
-      aria-pressed={on}
-      className={`focus-ring inline-flex shrink-0 items-center gap-1 rounded-full border px-3 py-1.5 text-sm shadow-[0_1px_4px_rgba(0,0,0,.12)] ${
-        on ? "border-ink bg-ink text-white" : "border-ink/10 bg-canvas text-ink/80 hover:border-ink/40"
-      }`}
-    >
-      {children}
-    </button>
   );
 }
 

@@ -49,6 +49,13 @@ export function wgs84ToGcj02(p: LatLng): LatLng {
   return { lat: p.lat + dLat, lng: p.lng + dLng };
 }
 
+/** GCJ-02 (AMap) back to WGS-84, to within a few metres: subtract the offset GCJ-02 adds at that point. */
+export function gcj02ToWgs84(p: LatLng): LatLng {
+  if (outOfChina(p)) return p;
+  const shifted = wgs84ToGcj02(p);
+  return { lat: p.lat * 2 - shifted.lat, lng: p.lng * 2 - shifted.lng };
+}
+
 /** Great-circle distance in km. Fine to mix GCJ-02 and WGS-84 at this precision (they differ by ~0.5 km). */
 export function distanceKm(a: LatLng, b: LatLng): number {
   const rad = Math.PI / 180;

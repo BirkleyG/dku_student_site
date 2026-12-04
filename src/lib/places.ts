@@ -44,6 +44,8 @@ export type PlaceDraft = {
   amapId?: string | null;
   /** Name of a category this looks like ("Food"), when the source said what kind of place it is. */
   categoryHint?: string | null;
+  /** Dropped by hand on the map: offer the named places around the pin. */
+  fromPin?: boolean;
 };
 
 export const DEFAULT_CATEGORY_ID = "cat_other";
@@ -253,4 +255,33 @@ const LEGACY_CATEGORY_IDS: Record<string, string> = {
 export function widgetCategoryId(config: unknown): string {
   const v = typeof config === "string" && config ? config : "cat_food";
   return LEGACY_CATEGORY_IDS[v] ?? v;
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Map colors
+// ---------------------------------------------------------------------------------------------------------
+
+/** Pin colors for the starter categories, picked to read apart from each other and from the map's blue water and green parks. */
+const STARTER_COLORS: Record<string, string> = {
+  cat_food: "#e11d48",
+  cat_coffee: "#92400e",
+  cat_nightlife: "#7c3aed",
+  cat_activities: "#2563eb",
+  cat_shopping: "#db2777",
+  cat_study: "#d97706",
+  cat_nature: "#16a34a",
+  cat_travel: "#0891b2",
+  cat_other: "#475569",
+};
+
+/** Handed to categories people add, in the order they were added. */
+const EXTRA_COLORS = ["#ea580c", "#4338ca", "#0d9488", "#be123c", "#65a30d", "#a21caf", "#0369a1", "#854d0e", "#c026d3", "#1e293b"];
+
+/**
+ * Give every category its own pin color. Starter categories keep fixed colors; added ones take the next unused
+ * extra color in the order they were created (the list comes oldest first), so colors stay put as categories grow.
+ */
+export function withMapColors(categories: CategoryView[]): CategoryView[] {
+  let next = 0;
+  return categories.map((c) => ({ ...c, color: STARTER_COLORS[c.id] ?? EXTRA_COLORS[next++ % EXTRA_COLORS.length] }));
 }

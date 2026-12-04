@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { distanceKm, wgs84ToGcj02, type LatLng } from "@/lib/geo";
+import { distanceKm, gcj02ToWgs84, wgs84ToGcj02, type LatLng } from "@/lib/geo";
 import { hasHan, romanize } from "@/lib/romanize";
 import {
   AMAP_HOSTS,
@@ -228,11 +228,16 @@ async function amapDetail(id: string, key: string): Promise<PlaceDraft | null> {
 }
 
 /**
- * Places around the user's GPS position (WGS-84 in, GCJ-02 out), nearest first: places already on DKU Life,
- * then AMap's points of interest (with AMAP_KEY) or OpenStreetMap's nearest address (without).
+ * Places around a point, nearest first: places already on DKU Life, then AMap's points of interest (with
+ * AMAP_KEY) or OpenStreetMap's nearest address (without). The point is a phone's GPS position (WGS-84) or a
+ * pin dropped on the map (`datum` "gcj", already GCJ-02). Results are GCJ-02.
  */
-export async function placesNear(gps: LatLng): Promise<{ onMap: { id: string; name: string; m: number }[]; suggestions: (PlaceDraft & { m: number })[] }> {
-  const here = wgs84ToGcj02(gps);
+export async function placesNear(
+  point: LatLng,
+  datum: "wgs" | "gcj" = "wgs",
+): Promise<{ onMap: { id: string; name: string; m: number }[]; suggestions: (PlaceDraft & { m: number })[] }> {
+  const here = datum === "gcj" ? point : wgs84ToGcj02(point);
+  const gps = datum === "gcj" ? gcj02ToWgs84(point) : point;
   const box = 0.004; // ~400 m
   const [mapped, found] = await Promise.all([
     prisma.place.findMany({
@@ -280,8 +285,9 @@ async function osmReverse(gps: LatLng): Promise<PlaceDraft[]> {
     signal: AbortSignal.timeout(6000),
   });
   if (!res.ok) throw new Error(`Nominatim HTTP ${res.status}`);
-  const r = (await res.json()) as { name?: string; display_name?: string; lat: string; lon: string; namedetails?: Record<string, string> };
-  if (!r.lat) return [];
+  const r = (await res.json()) as { name?: string; display_name?: string; lat: string; lon: string; category?: string; namedetails?: Record<string, string> };
+  // Roads, districts and land use aren't spots anyone would recommend.
+  if (!r.lat || ["highway", "boundary", "place", "landuse", "railway", "waterway"].includes(r.category ?? "")) return [];
   const g = wgs84ToGcj02({ lat: Number(r.lat), lng: Number(r.lon) });
   const local = r.namedetails?.name || r.name || "";
   const nameEn = r.namedetails?.["name:en"] || local;
