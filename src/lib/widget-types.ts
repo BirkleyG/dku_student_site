@@ -27,13 +27,15 @@ export type WV =
   | { t: "initiative"; id: string; title: string; backers: number; backed: boolean; canBack: boolean; status: string }
   | { t: "chatComposer" }
   | { t: "dmLaunch" }
-  | { t: "tipComposer"; topics: { id: string; title: string; requireLocation: boolean }[] }
+  | { t: "tipComposer" }
   | {
       t: "wisdomCategories";
-      /** Tips shared this week, keyed by WisdomCategory. */
+      /** Places added to the Wisdom map this week, keyed by category id. */
       tally: Record<string, number>;
-      /** Newest tip per category. */
-      newest: Record<string, { place: string; topic: string; body: string } | null>;
+      /** Newest place per category id. */
+      newest: Record<string, { place: string; body: string; href: string } | null>;
+      /** Category names by id. */
+      labels: Record<string, string>;
     }
   | { t: "pinnedChat"; byChannel: Record<string, { channelName: string; author: string; body: string } | null> }
   | { t: "currency"; rates: Record<string, number> | null }

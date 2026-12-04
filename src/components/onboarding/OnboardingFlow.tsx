@@ -93,13 +93,13 @@ const TAB_CONFIG: Record<string, TabConfig> = {
     deepDive: [{ target: "news-feed", title: "News", body: "Filter by category and scroll through the latest campus stories." }],
   },
   "/wisdom": {
-    blurb: "DKU Wisdom — crowdsourced tips and advice from people who've been here.",
+    blurb: "DKU Wisdom — one map of the places students actually recommend.",
     deepDive: [
-      { target: "wisdom-list", title: "Browse topics", body: "Real questions and advice from other students, organized by topic." },
+      { target: "wisdom-search", title: "Search anything", body: "Tacos, hotpot, a quiet café: search every place and every note people wrote about it." },
       {
-        target: "wisdom-start-btn",
-        title: "Ask your own",
-        body: "Once you're signed in, start a topic to ask the community something.",
+        target: "wisdom-add",
+        title: "Add a place",
+        body: "Once you're signed in, paste an AMap link (Share → Copy link in AMap), pick a category and say why it's great.",
       },
     ],
   },

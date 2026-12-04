@@ -67,11 +67,11 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: "group-5", area: "CHAT", emoji: "🐈", name: "Herder of Cats", nameZh: "赶猫人", description: "Start 5 chat groups.", descriptionZh: "创建 5 个聊天群。", points: 25, when: c("CHAT_START_GROUP", 5) },
 
   // --- Wisdom
-  { id: "wisdom-topic", area: "WISDOM", emoji: "🧐", name: "Curious George", nameZh: "好奇宝宝", description: "Start your first Wisdom topic.", descriptionZh: "发起第一个智慧锦囊话题。", points: 15, when: c("WISDOM_TOPIC") },
-  { id: "wisdom-rec", area: "WISDOM", emoji: "📍", name: "Local Legend", nameZh: "本地达人", description: "Add your first Wisdom recommendation.", descriptionZh: "添加第一条智慧锦囊推荐。", points: 10, when: c("WISDOM_REC") },
-  { id: "wisdom-rec-10", area: "WISDOM", emoji: "🛎️", name: "Human Concierge", nameZh: "人肉礼宾", description: "Add 10 Wisdom recommendations.", descriptionZh: "添加 10 条智慧锦囊推荐。", points: 25, when: c("WISDOM_REC", 10) },
-  { id: "wisdom-vote-10", area: "WISDOM", emoji: "🗳️", name: "Democracy Enjoyer", nameZh: "民主爱好者", description: "Vote on 10 recommendations.", descriptionZh: "为 10 条推荐投票。", points: 15, when: c("WISDOM_VOTE", 10) },
-  { id: "wisdom-vote-50", area: "WISDOM", emoji: "👍", name: "Thumb Athlete", nameZh: "拇指运动员", description: "Vote on 50 recommendations.", descriptionZh: "为 50 条推荐投票。", points: 30, when: c("WISDOM_VOTE", 50) },
+  { id: "wisdom-topic", area: "WISDOM", emoji: "🧐", name: "Curious George", nameZh: "好奇宝宝", description: "Put your first new place on the Wisdom map.", descriptionZh: "在智慧锦囊地图上添加第一个新地点。", points: 15, when: c("WISDOM_TOPIC") },
+  { id: "wisdom-rec", area: "WISDOM", emoji: "📍", name: "Local Legend", nameZh: "本地达人", description: "Recommend your first place on the Wisdom map.", descriptionZh: "在智慧锦囊地图上推荐第一个地点。", points: 10, when: c("WISDOM_REC") },
+  { id: "wisdom-rec-10", area: "WISDOM", emoji: "🛎️", name: "Human Concierge", nameZh: "人肉礼宾", description: "Recommend 10 places on the Wisdom map.", descriptionZh: "在智慧锦囊地图上推荐 10 个地点。", points: 25, when: c("WISDOM_REC", 10) },
+  { id: "wisdom-vote-10", area: "WISDOM", emoji: "🗳️", name: "Democracy Enjoyer", nameZh: "民主爱好者", description: "Give 10 thumbs-ups on the Wisdom map.", descriptionZh: "在智慧锦囊地图上点赞 10 次。", points: 15, when: c("WISDOM_VOTE", 10) },
+  { id: "wisdom-vote-50", area: "WISDOM", emoji: "👍", name: "Thumb Athlete", nameZh: "拇指运动员", description: "Give 50 thumbs-ups on the Wisdom map.", descriptionZh: "在智慧锦囊地图上点赞 50 次。", points: 30, when: c("WISDOM_VOTE", 50) },
 
   // --- Dear DKU
   { id: "dear-post", area: "DEAR_DKU", emoji: "📜", name: "Dear Diary", nameZh: "亲爱的日记", description: "Post your first Dear DKU paper.", descriptionZh: "发布第一篇 Dear DKU 文章。", points: 20, when: c("DEAR_POST") },

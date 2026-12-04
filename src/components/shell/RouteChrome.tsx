@@ -15,12 +15,12 @@ type Props = {
   children: ReactNode;
 };
 
-// DKU Eats and Chat render full-bleed under the header: no max-width
+// DKU Eats, Chat and the Wisdom map render full-bleed under the header: no max-width
 // container and no footer — Chat needs the full viewport height for its
 // sidebar/thread layout. Every other route keeps the normal contained layout.
 export function RouteChrome({ userLabel, isAdmin, initialStarred, initialStarredMobile, communityScore, children }: Props) {
   const pathname = usePathname();
-  const isFullBleed = pathname === "/eats" || pathname === "/chat";
+  const isFullBleed = pathname === "/eats" || pathname === "/chat" || pathname === "/wisdom";
 
   return (
     <>

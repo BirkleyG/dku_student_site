@@ -311,53 +311,61 @@ const loadLilypad: Loader = async ({ t }) => {
 
 const loadWisdom: Loader = async ({ user, now, t }) => {
   const out: Record<string, WV> = {};
-  const [recs, upvotes, topics] = await Promise.all([
-    prisma.wisdomRecommendation.findMany({
+  const [notes, thumbs, categories] = await Promise.all([
+    prisma.placeNote.findMany({
       orderBy: { createdAt: "desc" },
       take: 300,
-      include: { topic: { select: { id: true, title: true, category: true } }, votes: { select: { value: true } } },
+      include: {
+        place: { select: { id: true, name: true, address: true, categoryId: true, createdAt: true, category: { select: { name: true } } } },
+        _count: { select: { votes: true } },
+      },
     }),
-    user ? prisma.wisdomVote.count({ where: { value: { gt: 0 }, recommendation: { authorId: user.id } } }) : Promise.resolve(0),
-    prisma.wisdomTopic.findMany({ orderBy: { createdAt: "desc" }, take: 30, select: { id: true, title: true, requireLocation: true } }),
+    user ? prisma.placeNoteVote.count({ where: { note: { authorId: user.id } } }) : Promise.resolve(0),
+    prisma.placeCategory.findMany({ select: { id: true, name: true } }),
   ]);
-  const scored = recs.map((r) => ({ rec: r, score: r.votes.reduce((sum, v) => sum + v.value, 0) }));
-  const body = (r: (typeof recs)[number]) => clip(r.description, 120);
+  const body = (n: (typeof notes)[number]) => clip(n.body, 120);
+  const href = (n: (typeof notes)[number]) => `/wisdom?place=${n.place.id}`;
 
-  const top = [...scored].sort((a, b) => b.score - a.score || b.rec.createdAt.getTime() - a.rec.createdAt.getTime())[0];
+  const top = [...notes].sort((a, b) => b._count.votes - a._count.votes || b.createdAt.getTime() - a.createdAt.getTime())[0];
   out.WISDOM_TOP =
-    top && top.score > 0
-      ? { t: "spot", kicker: top.rec.topic.title, title: top.rec.placeName, body: body(top.rec), foot: t("votesN", { n: top.score }) }
+    top && top._count.votes > 0
+      ? { t: "spot", kicker: top.place.category.name, title: top.place.name, body: body(top), foot: t("votesN", { n: top._count.votes }) }
       : empty(t("noTipsYet"));
 
-  const byId = [...recs].sort((a, b) => a.id.localeCompare(b.id));
+  const byId = [...notes].sort((a, b) => a.id.localeCompare(b.id));
   const daily = byId.length ? byId[hash(campusDayKey(now)) % byId.length] : null;
   out.WISDOM_DAILY = daily
-    ? { t: "spot", kicker: daily.topic.title, title: daily.placeName, body: body(daily), foot: daily.location ?? undefined }
+    ? { t: "spot", kicker: daily.place.category.name, title: daily.place.name, body: body(daily), foot: daily.place.address ?? undefined }
     : empty(t("noTipsYet"));
 
   out.WISDOM_SURPRISE = {
     t: "shuffle",
     empty: t("noTipsYet"),
     cta: t("shuffle"),
-    items: sample(recs, 40).map(
-      (r): WvShuffleItem => ({ id: r.id, kicker: r.topic.title, title: r.placeName, body: body(r), href: `/wisdom/${r.topic.id}` }),
+    items: sample(notes, 40).map(
+      (n): WvShuffleItem => ({ id: n.id, kicker: n.place.category.name, title: n.place.name, body: body(n), href: href(n) }),
     ),
   };
 
+  // Per category: places added this week, and the newest one.
   const weekAgo = now.getTime() - 7 * DAY_MS;
   const tally: Record<string, number> = {};
-  const newest: Record<string, { place: string; topic: string; body: string } | null> = {};
-  for (const r of recs) {
-    const cat = r.topic.category;
-    if (r.createdAt.getTime() >= weekAgo) tally[cat] = (tally[cat] ?? 0) + 1;
-    if (!newest[cat]) newest[cat] = { place: r.placeName, topic: r.topic.title, body: body(r) };
+  const newest: Record<string, { place: string; body: string; href: string } | null> = {};
+  const counted = new Set<string>();
+  for (const n of notes) {
+    const cat = n.place.categoryId;
+    if (n.place.createdAt.getTime() >= weekAgo && !counted.has(n.place.id)) {
+      counted.add(n.place.id);
+      tally[cat] = (tally[cat] ?? 0) + 1;
+    }
+    if (!newest[cat]) newest[cat] = { place: n.place.name, body: body(n), href: href(n) };
   }
-  const categories: WV = { t: "wisdomCategories", tally, newest };
-  out.WISDOM_TALLY = categories;
-  out.WISDOM_NEWEST = categories;
+  const categoryView: WV = { t: "wisdomCategories", tally, newest, labels: Object.fromEntries(categories.map((c) => [c.id, c.name])) };
+  out.WISDOM_TALLY = categoryView;
+  out.WISDOM_NEWEST = categoryView;
 
-  out.WISDOM_UPVOTES = user ? { t: "stat", value: String(upvotes), label: t(upvotes === 1 ? "upvoteOnTips" : "upvotesOnTips") } : empty(t("logInToSee"));
-  out.WISDOM_SHARE = { t: "tipComposer", topics };
+  out.WISDOM_UPVOTES = user ? { t: "stat", value: String(thumbs), label: t(thumbs === 1 ? "upvoteOnTips" : "upvotesOnTips") } : empty(t("logInToSee"));
+  out.WISDOM_SHARE = { t: "tipComposer" };
   return out;
 };
 

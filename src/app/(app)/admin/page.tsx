@@ -23,7 +23,7 @@ export default async function AdminPage() {
 
   const isSuperAdmin = requester.role === "ADMIN";
 
-  const [events, clubs, wisdomTopics, dearDkuPosts, chatGroups, users, inviteCodes] = await Promise.all([
+  const [events, clubs, wisdomPlaces, dearDkuPosts, chatGroups, users, inviteCodes] = await Promise.all([
     hasScope(requester, "EVENTS") || hasScope(requester, "SPORTS")
       ? prisma.event.findMany({
           orderBy: { startsAt: "desc" },
@@ -35,10 +35,10 @@ export default async function AdminPage() {
       ? prisma.club.findMany({ orderBy: { createdAt: "desc" }, take: 20 })
       : Promise.resolve([]),
     hasScope(requester, "WISDOM")
-      ? prisma.wisdomTopic.findMany({
+      ? prisma.place.findMany({
           orderBy: { createdAt: "desc" },
-          take: 20,
-          include: { _count: { select: { recommendations: true } } },
+          take: 50,
+          include: { category: { select: { name: true } }, _count: { select: { notes: true } } },
         })
       : Promise.resolve([]),
     hasScope(requester, "DEARDKU")
@@ -146,11 +146,11 @@ export default async function AdminPage() {
       content: (
         <ModerationList
           empty={t("noWisdom")}
-          rows={wisdomTopics.map((w) => ({
+          rows={wisdomPlaces.map((w) => ({
             id: w.id,
-            title: w.title,
-            subtitle: `${w.category} · ${t("recCount", { n: w._count.recommendations, s: w._count.recommendations === 1 ? "" : "s" })}`,
-            endpoint: `/api/wisdom/${w.id}`,
+            title: w.name,
+            subtitle: `${w.category.name} · ${t("recCount", { n: w._count.notes, s: w._count.notes === 1 ? "" : "s" })}`,
+            endpoint: `/api/places/${w.id}`,
           }))}
         />
       ),

@@ -146,9 +146,9 @@ export async function getFriendActivity(userId: string, limit = 40): Promise<Act
       orderBy: { joinedAt: "desc" },
       take: limit,
     }),
-    prisma.wisdomRecommendation.findMany({
+    prisma.placeNote.findMany({
       where: { authorId: { in: ids }, createdAt: { gte: since } },
-      select: { id: true, placeName: true, authorId: true, topicId: true, createdAt: true },
+      select: { id: true, authorId: true, createdAt: true, place: { select: { id: true, name: true } } },
       ...newest,
     }),
     prisma.dearDkuPost.findMany({
@@ -168,7 +168,7 @@ export async function getFriendActivity(userId: string, limit = 40): Promise<Act
     ...rsvps.map((r): ActivityItem => ({ id: `rsvp:${r.id}`, userId: r.userId, name: nameOf(r.userId), kind: "RSVP", subject: r.event.title, at: r.createdAt.toISOString(), href: `/events/${r.event.id}` })),
     ...hosted.map((e): ActivityItem => ({ id: `host:${e.id}`, userId: e.hostId, name: nameOf(e.hostId), kind: "HOST", subject: e.title, at: e.createdAt.toISOString(), href: `/events/${e.id}` })),
     ...clubs.map((m): ActivityItem => ({ id: `club:${m.id}`, userId: m.userId, name: nameOf(m.userId), kind: "CLUB", subject: m.club.name, at: m.joinedAt.toISOString(), href: `/clubs/${m.club.id}` })),
-    ...tips.map((r): ActivityItem => ({ id: `tip:${r.id}`, userId: r.authorId, name: nameOf(r.authorId), kind: "TIP", subject: r.placeName, at: r.createdAt.toISOString(), href: `/wisdom/${r.topicId}` })),
+    ...tips.map((r): ActivityItem => ({ id: `tip:${r.id}`, userId: r.authorId, name: nameOf(r.authorId), kind: "TIP", subject: r.place.name, at: r.createdAt.toISOString(), href: `/wisdom?place=${r.place.id}` })),
     ...posts.map((p): ActivityItem => ({ id: `dear:${p.id}`, userId: p.authorId, name: nameOf(p.authorId), kind: "DEAR", subject: p.title, at: p.createdAt.toISOString(), href: `/dear-dku/${p.id}` })),
     ...achievements.flatMap((a): ActivityItem[] => {
       const def = ACHIEVEMENT_BY_ID[a.key.slice(4)];

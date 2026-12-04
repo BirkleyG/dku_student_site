@@ -11,7 +11,8 @@ function prefersReducedMotion() {
 
 // DKU Eats renders a full-bleed iframe and needs native scroll to size
 // itself against --header-h — Lenis must never intercept that route.
-const FULL_BLEED_ROUTES = ["/eats"];
+// The Wisdom map needs the scroll wheel for zooming, not page scroll.
+const FULL_BLEED_ROUTES = ["/eats", "/wisdom"];
 
 /**
  * The Lenis instance lives at the root and persists across client-side

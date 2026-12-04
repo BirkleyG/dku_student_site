@@ -26,7 +26,7 @@ export const NOTIFICATION_CATEGORIES: CategoryMeta[] = [
   {
     key: "RECOMMENDATIONS",
     label: "Recommendations",
-    description: "New Wisdom recommendations and votes on topics you follow.",
+    description: "New places on the Wisdom map and thumbs-ups on your notes.",
   },
   {
     key: "ORDERS",
