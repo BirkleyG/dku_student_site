@@ -59,6 +59,16 @@ export default async function EventDetailPage({ params }: PageProps<"/events/[id
           {formatEventWhen(event.startsAt, event.endsAt, event.allDay)} · {event.location} ·{" "}
           {t("hostedBy", { name: `${event.host.firstName} ${event.host.lastName}` })}
         </p>
+        {event.sourceUrl ? (
+          <a
+            href={event.sourceUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-2 inline-block text-sm text-ink/60 underline underline-offset-2 hover:text-ink"
+          >
+            {t("viewOnDkuCalendar")}
+          </a>
+        ) : null}
       </Reveal>
 
       <Reveal delay={0.15} className="mt-6">

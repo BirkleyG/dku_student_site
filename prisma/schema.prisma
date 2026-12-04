@@ -237,9 +237,16 @@ model Event {
   hostId        String
   host          User           @relation("EventHost", fields: [hostId], references: [id], onDelete: Cascade)
   rsvps         Rsvp[]
+  // Set only on events copied in from an outside calendar (see src/lib/dku-calendar-import.ts).
+  // source names the feed ("dku-calendar"), sourceId is that feed's stable key for one
+  // occurrence, and sourceUrl links back to the original listing. Null for events made here.
+  source        String?
+  sourceId      String?
+  sourceUrl     String?
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
 
+  @@unique([source, sourceId])
   @@map("events")
 }
 

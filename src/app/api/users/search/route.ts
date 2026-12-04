@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { IMPORT_HOST_EMAIL } from "@/lib/dku-calendar-import";
 
 /** Look people up by name to start a direct message — for logged-in users only. */
 export async function GET(request: Request) {
@@ -18,6 +19,8 @@ export async function GET(request: Request) {
   const users = await prisma.user.findMany({
     where: {
       id: { not: me.id },
+      // The account that hosts imported DKU Calendar events isn't a person to message.
+      email: { not: IMPORT_HOST_EMAIL },
       OR: [{ firstName: { contains: q, mode: "insensitive" } }, { lastName: { contains: q, mode: "insensitive" } }],
     },
     select: { id: true, firstName: true, lastName: true },

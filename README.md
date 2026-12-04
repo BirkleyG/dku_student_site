@@ -27,6 +27,7 @@ This repo's default branch (`claude/lucid-knuth-kxmnfs`) is what Vercel will imp
 | `BOOTSTRAP_ADMIN_NETID` | Optional | Every other signup requires an invite code, but invite codes can only be issued by an admin — and there's no admin on an empty database. Set this to one netID (e.g. `abc12`) to let *that* netID sign up once, with no code, as the first ADMIN, as long as the `User` table is still empty. Leave unset once you have an admin account; it has no effect on a non-empty database. |
 | `EATS_FIREBASE_PROJECT_ID`, `EATS_FIREBASE_CLIENT_EMAIL`, `EATS_FIREBASE_PRIVATE_KEY` | Optional | Enables single sign-on into the DKU Eats embed on the `/eats` tab. All three come from one JSON file: Firebase Console (DKU Eats' project, `eats-3f3fa`) → **Project Settings → Service Accounts → Generate new private key**. Without these, `/eats` still works, it just falls back to an unauthenticated embed. |
 | `NEXT_PUBLIC_EATS_URL` | Optional | Where DKU Eats is hosted. Defaults to `https://dkueats.com`. |
+| `CRON_SECRET` | Optional | Turns on the daily import of public events from the DKU Event Calendar (calendar.dukekunshan.edu.cn/featured), scheduled in `vercel.json`. Generate with `openssl rand -base64 32`. Without it, an admin can still run the import by opening `/api/cron/dku-calendar` while signed in. |
 
 ### Steps
 
