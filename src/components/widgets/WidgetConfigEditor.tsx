@@ -6,7 +6,7 @@ import { X } from "lucide-react";
 import type { EventCategory } from "@prisma/client";
 import { EVENT_CATEGORY_GROUPS } from "@/lib/event-categories";
 import { widgetCatalog, type WidgetInstance } from "@/lib/widgets";
-import { wisdomCategories } from "@/lib/wisdom-validation";
+import { STARTER_CATEGORY_IDS, widgetCategoryId } from "@/lib/places";
 import { CONVERTER_CURRENCIES } from "@/lib/widget-external";
 import { navItems } from "@/lib/nav";
 import type { WidgetData } from "./AppWidgetContent";
@@ -51,9 +51,7 @@ export function WidgetConfigEditor({
     typeof instance.config.categoryId === "number" ? instance.config.categoryId : null,
   );
 
-  const [wisdomCategory, setWisdomCategory] = useState<string>(
-    typeof instance.config.category === "string" ? instance.config.category : "FOOD",
-  );
+  const [wisdomCategory, setWisdomCategory] = useState<string>(widgetCategoryId(instance.config.category));
   const [pinnedChannelId, setPinnedChannelId] = useState<string>(
     typeof instance.config.channelId === "string" ? instance.config.channelId : "general",
   );
@@ -227,7 +225,7 @@ export function WidgetConfigEditor({
           <div className="mt-4">
             <p className="text-xs font-medium uppercase tracking-wide text-ink/50">{t("category")}</p>
             <div className="mt-2 flex flex-wrap gap-1.5">
-              {wisdomCategories.map((c) => (
+              {STARTER_CATEGORY_IDS.map((c) => (
                 <button key={c} onClick={() => setWisdomCategory(c)} className={chipClass(wisdomCategory === c)}>
                   {t(`wisdomCat_${c}`)}
                 </button>

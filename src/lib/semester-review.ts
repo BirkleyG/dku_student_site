@@ -129,23 +129,20 @@ export const REVIEW_SECTIONS: ReviewSection[] = [
     id: "wisdom",
     label: "Wisdom",
     compute: async ({ userId, range }) => {
-      const [topics, recs, votes] = await Promise.all([
-        prisma.wisdomTopic.count({ where: { createdById: userId, createdAt: inRange(range) } }),
-        prisma.wisdomRecommendation.count({ where: { authorId: userId, createdAt: inRange(range) } }),
-        // Votes have no timestamp, so count upvotes on recommendations posted this semester.
-        prisma.wisdomVote.count({
-          where: { value: { gt: 0 }, recommendation: { authorId: userId, createdAt: inRange(range) } },
-        }),
+      const [places, notes, thumbs] = await Promise.all([
+        prisma.place.count({ where: { createdById: userId, createdAt: inRange(range) } }),
+        prisma.placeNote.count({ where: { authorId: userId, createdAt: inRange(range) } }),
+        prisma.placeNoteVote.count({ where: { createdAt: inRange(range), note: { authorId: userId } } }),
       ]);
-      if (!topics && !recs) return null;
+      if (!places && !notes) return null;
       const details: Detail[] = [];
-      if (topics) details.push({ label: "Topics started", value: String(topics) });
-      if (recs) details.push({ label: "Recommendations shared", value: String(recs) });
-      if (votes) details.push({ label: "Upvotes earned", value: String(votes) });
+      if (places) details.push({ label: "Places put on the map", value: String(places) });
+      if (notes) details.push({ label: "Places recommended", value: String(notes) });
+      if (thumbs) details.push({ label: "Thumbs-ups earned", value: String(thumbs) });
       return {
         id: "wisdom",
         title: "You shared your wisdom",
-        big: plural(topics + recs, "time"),
+        big: plural(notes, "place"),
         caption: "Your local knowledge helped other students find their way.",
         details,
         tone: "gold",

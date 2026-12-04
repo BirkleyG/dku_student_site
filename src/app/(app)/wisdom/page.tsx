@@ -1,58 +1,34 @@
-import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { auth } from "@/lib/auth";
 import { hasScope } from "@/lib/permissions";
-import { Reveal } from "@/components/motion/Reveal";
-import { LinkButton } from "@/components/ui/Button";
-import { getT } from "@/lib/i18n/server";
-import { WisdomTopicList } from "./WisdomTopicList";
-import { PinMap } from "@/components/map/PinMap";
+import { loadMap } from "@/lib/places-server";
+import { WisdomMap } from "@/components/wisdom/WisdomMap";
 
-export default async function WisdomPage() {
+/**
+ * Wisdom is one shared map of the places DKU students love. Search everything at the top, tap a pin to read
+ * why people recommend it, and add places by pasting an AMap link (or "I'm here", search, a pin, your phone).
+ *
+ * ?place=<id> opens a place. ?add=1 opens "Add a place"; ?add=1&text=<share text> (from the share menu or the
+ * iPhone Shortcut, via /wisdom/share) reads that link straight away.
+ */
+export default async function WisdomPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const params = await searchParams;
+  const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
   const session = await auth();
-  const t = await getT("wisdom");
-  const currentUser = session?.user?.email
-    ? await prisma.user.findUnique({
-        where: { email: session.user.email },
-        select: { id: true, role: true, adminScopes: true },
-      })
+  const viewer = session?.user?.email
+    ? await prisma.user.findUnique({ where: { email: session.user.email }, select: { id: true, role: true, adminScopes: true } })
     : null;
-
-  const [topics, pinned] = await Promise.all([
-    prisma.wisdomTopic.findMany({ select: { id: true, title: true, category: true }, orderBy: { title: "asc" } }),
-    prisma.wisdomRecommendation.findMany({
-      where: { lat: { not: null }, lng: { not: null } },
-      select: { id: true, placeName: true, address: true, location: true, lat: true, lng: true, topic: { select: { id: true, title: true, category: true } } },
-      take: 2000,
-    }),
-  ]);
-  const pins = pinned.map((r) => ({
-    id: r.id, name: r.placeName, address: r.address ?? r.location, lat: r.lat!, lng: r.lng!,
-    category: r.topic.category, topicId: r.topic.id, topicTitle: r.topic.title,
-  }));
+  const { places, categories } = await loadMap(viewer?.id ?? null);
+  const text = one(params.text)?.slice(0, 4000);
 
   return (
-    <div>
-      <Reveal className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-display text-4xl">{t("pageTitle")}</h1>
-          <p className="mt-2 max-w-lg text-ink/60">
-            {t("pageDescription")}
-          </p>
-        </div>
-        <div data-tour="wisdom-start-btn">
-          <LinkButton href={session ? "/wisdom/new" : "/login"}>{t("startATopic")}</LinkButton>
-        </div>
-      </Reveal>
-
-      <div className="mt-8">
-        <PinMap pins={pins} topics={topics} canAdd={Boolean(currentUser)} />
-      </div>
-
-      <Reveal delay={0.1} className="mt-10">
-        <div data-tour="wisdom-list">
-          <WisdomTopicList currentUserId={currentUser?.id ?? null} isAdmin={currentUser ? hasScope(currentUser, "WISDOM") : false} />
-        </div>
-      </Reveal>
-    </div>
+    <WisdomMap
+      places={places}
+      categories={categories}
+      viewerId={viewer?.id ?? null}
+      canModerate={viewer ? hasScope(viewer, "WISDOM") : false}
+      initialPlaceId={one(params.place) ?? null}
+      initialAdd={one(params.add) || text ? { text } : null}
+    />
   );
 }

@@ -130,6 +130,11 @@ model User {
   wisdomTopics          WisdomTopic[]          @relation("WisdomTopicCreator")
   wisdomRecommendations WisdomRecommendation[] @relation("WisdomRecAuthor")
   wisdomVotes           WisdomVote[]
+  placeCategories       PlaceCategory[]        @relation("PlaceCategoryCreator")
+  places                Place[]                @relation("PlaceCreator")
+  placeNotes            PlaceNote[]            @relation("PlaceNoteAuthor")
+  placeNoteVotes        PlaceNoteVote[]
+  placeHandoffs         PlaceHandoff[]
   dearDkuPosts          DearDkuPost[]          @relation("DearDkuPostAuthor")
   dearDkuComments       DearDkuComment[]       @relation("DearDkuCommentAuthor")
   clubsSubmitted     Club[]               @relation("ClubSubmitter")
@@ -537,6 +542,110 @@ model WisdomVote {
 
   @@unique([recommendationId, userId])
   @@map("wisdom_votes")
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Wisdom map. The Wisdom tab is one shared map of places. The old topic boards above (WisdomTopic and
+// friends) were copied into these tables by the 20261204090000_wisdom_places migration and are no longer
+// read by the app; they stay in the database until that copy has been checked, then can be dropped.
+// ---------------------------------------------------------------------------------------------------------
+
+/**
+ * A kind of place ("Food", "Coffee", "Late-night"). Anyone can add one; names are unique ignoring case.
+ */
+model PlaceCategory {
+  id          String   @id @default(cuid())
+  name        String
+  /**
+   * Lower-cased, trimmed name. Stops "Tacos" and "tacos" both existing.
+   */
+  key         String   @unique
+  emoji       String?
+  color       String
+  createdById String?
+  createdBy   User?    @relation("PlaceCategoryCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  places      Place[]
+  createdAt   DateTime @default(now())
+
+  @@map("place_categories")
+}
+
+/**
+ * One pin on the Wisdom map. Coordinates are GCJ-02 (the AMap datum).
+ */
+model Place {
+  id          String        @id @default(cuid())
+  name        String
+  /**
+   * Chinese name, when it differs from `name` (AMap share links often give an English name).
+   */
+  nameZh      String?
+  address     String?
+  lat         Float
+  lng         Float
+  /**
+   * AMap POI id (e.g. B0M195SHMC), when the place came from AMap. Used to spot duplicates.
+   */
+  amapId      String?       @unique
+  categoryId  String
+  category    PlaceCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  createdById String
+  createdBy   User          @relation("PlaceCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  notes       PlaceNote[]
+  createdAt   DateTime      @default(now())
+
+  @@index([categoryId])
+  @@map("places")
+}
+
+/**
+ * One person's "why it's the best" about a Place. One per person per place; adding again edits it.
+ */
+model PlaceNote {
+  id        String          @id @default(cuid())
+  placeId   String
+  place     Place           @relation(fields: [placeId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User            @relation("PlaceNoteAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  body      String
+  votes     PlaceNoteVote[]
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+
+  @@unique([placeId, authorId])
+  @@index([authorId])
+  @@map("place_notes")
+}
+
+/**
+ * A thumbs-up on a PlaceNote. There are no down-votes.
+ */
+model PlaceNoteVote {
+  id        String    @id @default(cuid())
+  noteId    String
+  note      PlaceNote @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime  @default(now())
+
+  @@unique([noteId, userId])
+  @@map("place_note_votes")
+}
+
+/**
+ * "Add from your phone": the computer shows a QR code for /wisdom/handoff/<id>; the phone (signed in as the
+ * same person) fills in `payload` with the place it found, and the computer, polling, picks it up.
+ */
+model PlaceHandoff {
+  id        String   @id
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  payload   Json?
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@map("place_handoffs")
 }
 
 enum DearDkuCategory {

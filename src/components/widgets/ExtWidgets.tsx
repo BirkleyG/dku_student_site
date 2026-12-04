@@ -8,6 +8,7 @@ import { navItems } from "@/lib/nav";
 import { widgetCatalog, type WidgetInstance } from "@/lib/widgets";
 import type { WV, WvItem } from "@/lib/widget-types";
 import { useT } from "@/lib/i18n/client";
+import { widgetCategoryId } from "@/lib/places";
 import { OPEN_FRIENDS_EVENT } from "@/components/friends/FriendsButton";
 import type { WidgetData } from "./AppWidgetContent";
 
@@ -301,63 +302,43 @@ function DmLauncher({ signedIn }: { signedIn: boolean }) {
   );
 }
 
-function TipComposer({ wv, signedIn }: { wv: Extract<WV, { t: "tipComposer" }>; signedIn: boolean }) {
+/** "Share a tip": paste an AMap link and the Wisdom map opens with that place ready to describe. */
+function TipComposer({ signedIn }: { signedIn: boolean }) {
   const t = useT("widgets");
-  const [topicId, setTopicId] = useState(wv.topics[0]?.id ?? "");
-  const [placeName, setPlaceName] = useState("");
-  const [location, setLocation] = useState("");
-  const [description, setDescription] = useState("");
-  const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
-  const [error, setError] = useState<string | null>(null);
-
+  const router = useRouter();
+  const [text, setText] = useState("");
   if (!signedIn) return <Empty label={t("logInToSee")} />;
-  if (!wv.topics.length) return <Empty label={t("noTopicsYet")} />;
-  const topic = wv.topics.find((x) => x.id === topicId) ?? wv.topics[0];
-
-  const submit = async () => {
-    setState("sending");
-    setError(null);
-    const res = await send(`/api/wisdom/${topic.id}/recommendations`, "POST", { placeName, location, description });
-    if (!res.ok) {
-      setState("idle");
-      return setError(res.error);
-    }
-    setPlaceName("");
-    setLocation("");
-    setDescription("");
-    setState("sent");
-    setTimeout(() => setState("idle"), 2500);
+  const go = (value: string) => {
+    const v = value.trim();
+    router.push(v ? `/wisdom?add=1&text=${encodeURIComponent(v)}` : "/wisdom?add=1");
   };
-
   return (
-    <div className="flex h-full flex-col gap-1.5">
-      <select value={topic.id} onChange={(e) => setTopicId(e.target.value)} className={CTRL_INPUT} aria-label={t("topic")}>
-        {wv.topics.map((x) => (
-          <option key={x.id} value={x.id}>
-            {x.title}
-          </option>
-        ))}
-      </select>
-      <input value={placeName} onChange={(e) => setPlaceName(e.target.value)} maxLength={140} placeholder={t("tipName")} className={CTRL_INPUT} />
-      {topic.requireLocation ? (
-        <input value={location} onChange={(e) => setLocation(e.target.value)} maxLength={300} placeholder={t("tipLocation")} className={CTRL_INPUT} />
-      ) : null}
-      <textarea
-        value={description}
-        onChange={(e) => setDescription(e.target.value)}
-        maxLength={2000}
-        rows={2}
-        placeholder={t("tipWhy")}
-        className={`${CTRL_INPUT} min-h-0 flex-1 resize-none`}
+    <form
+      className="flex h-full flex-col gap-1.5"
+      onSubmit={(e) => {
+        e.preventDefault();
+        go(text);
+      }}
+    >
+      <p className="text-xs text-ink/55">{t("tipPasteHint")}</p>
+      <input
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onPaste={(e) => {
+          const pasted = e.clipboardData.getData("text");
+          if (/amap\.com/i.test(pasted)) {
+            e.preventDefault();
+            go(pasted);
+          }
+        }}
+        placeholder="https://surl.amap.com/…"
+        className={CTRL_INPUT}
+        inputMode="url"
       />
-      <div className="flex items-center justify-between gap-2">
-        <span className="truncate text-[11px] text-danger">{error}</span>
-        <button type="button" onClick={submit} disabled={state === "sending" || placeName.trim().length < 2 || description.trim().length < 5} className={CTRL_BUTTON}>
-          {state === "sending" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : state === "sent" ? <Check className="h-3.5 w-3.5" /> : null}
-          {state === "sent" ? t("shared") : t("share")}
-        </button>
-      </div>
-    </div>
+      <button type="submit" className={`${CTRL_BUTTON} mt-auto w-fit`}>
+        {t("addToMap")}
+      </button>
+    </form>
   );
 }
 
@@ -561,10 +542,10 @@ export function ExtWidget({ instance, data }: { instance: WidgetInstance; data: 
     case "dmLaunch":
       return <DmLauncher signedIn={data.signedIn} />;
     case "tipComposer":
-      return <TipComposer wv={wv} signedIn={data.signedIn} />;
+      return <TipComposer signedIn={data.signedIn} />;
     case "wisdomCategories": {
-      const category = typeof instance.config.category === "string" ? instance.config.category : "FOOD";
-      const label = t(`wisdomCat_${category}`);
+      const category = widgetCategoryId(instance.config.category);
+      const label = wv.labels[category] ?? t("wisdomCat_cat_other");
       if (instance.kind === "WISDOM_TALLY") {
         const n = wv.tally[category] ?? 0;
         return (
@@ -576,13 +557,11 @@ export function ExtWidget({ instance, data }: { instance: WidgetInstance; data: 
       }
       const newest = wv.newest[category];
       return newest ? (
-        <div>
-          <p className="truncate text-xs text-ink/40">
-            {label} · {newest.topic}
-          </p>
+        <Link href={newest.href} className="block">
+          <p className="truncate text-xs text-ink/40">{label}</p>
           <p className="line-clamp-2 text-sm font-medium text-ink">{newest.place}</p>
           <p className="mt-0.5 line-clamp-3 text-xs text-ink/60">{newest.body}</p>
-        </div>
+        </Link>
       ) : (
         <Empty label={t("noTipsInCategory", { category: label })} />
       );
